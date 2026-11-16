@@ -133,14 +133,29 @@ def area_indicators(
     return rows
 
 
-def postgis_wards() -> dict | None:
-    """Return administrative areas as GeoJSON from PostGIS, if configured."""
+
+def postgis_wards(layer: str = "overall") -> dict | None:
+    """Return ward GeoJSON with classifications from the latest successful run."""
+    allowed_layers = {
+        "overall",
+        "general_crime",
+        "womens_safety",
+        "road_safety",
+        "infrastructure",
+    }
+
+    if layer not in allowed_layers:
+        raise ValueError(f"Unsupported classification layer: {layer}")
+
     if not database_url():
         return None
 
     with connection() as conn, conn.cursor() as cur:
+        # Find the active boundary version.
         cur.execute("""
-            SELECT ir.boundary_set_id::text AS id
+            SELECT
+                ir.boundary_set_id::text AS id,
+                bs.version_label
             FROM ingestion_runs ir
             JOIN boundary_sets bs ON bs.id = ir.boundary_set_id
             WHERE ir.status = 'SUCCEEDED'
@@ -152,42 +167,103 @@ def postgis_wards() -> dict | None:
             LIMIT 1
         """)
 
-        latest = cur.fetchone()
+        boundary = cur.fetchone()
 
-        if not latest:
+        if not boundary:
             return {
                 "type": "FeatureCollection",
                 "features": [],
                 "metadata": {
                     "status": "BOUNDARIES_NOT_INSTALLED",
+                    "layer": layer,
                     "classification": "GREY",
                     "feature_count": 0,
-                    "safety_data_available": False
-                }
+                    "classification_results_available": False,
+                    "safety_data_available": False,
+                },
             }
 
+        boundary_id = boundary["id"]
+
+        # Find the latest successful classification run for this boundary.
+        cur.execute("""
+            SELECT
+                id::text AS run_id,
+                methodology_version,
+                completed_at
+            FROM classification_runs
+            WHERE boundary_set_id = %s
+              AND status = 'SUCCEEDED'
+            ORDER BY completed_at DESC NULLS LAST, started_at DESC
+            LIMIT 1
+        """, (boundary_id,))
+
+        run = cur.fetchone()
+
+        # Fetch every ward, preserving its complete PostGIS geometry.
+        # Classification results are joined only from the selected run.
         cur.execute("""
             SELECT
                 a.area_code,
                 a.area_name,
                 a.corporation_name,
                 ST_AsGeoJSON(a.geom)::json AS geometry,
-                bs.version_label AS boundary_version
+
+                ac.classification,
+                ac.score,
+                ac.confidence,
+                ac.period_start,
+                ac.period_end,
+                ac.source_ids,
+                ac.methodology_version,
+                ac.rationale,
+                ac.created_at,
+
+                EXISTS (
+                    SELECT 1
+                    FROM area_indicators ai
+                    WHERE ai.boundary_set_id = a.boundary_set_id
+                      AND ai.area_code = a.area_code
+                      AND ai.layer = %s
+                ) AS data_observation_available
+
             FROM administrative_areas a
-            JOIN boundary_sets bs
-                ON bs.id = a.boundary_set_id
+
+            LEFT JOIN area_classifications ac
+                ON ac.boundary_set_id = a.boundary_set_id
+               AND ac.area_code = a.area_code
+               AND ac.layer = %s
+               AND ac.run_id = %s
+
             WHERE a.boundary_set_id = %s
             ORDER BY a.area_code
-        """, (latest["id"],))
+        """, (
+            layer,
+            layer,
+            run["run_id"] if run else None,
+            boundary_id,
+        ))
 
         rows = list(cur.fetchall())
 
     features = []
-    versions = sorted({
-        row["boundary_version"] for row in rows
-    })
+    classified_count = 0
+    grey_count = 0
 
     for row in rows:
+        classification = row["classification"] or "GREY"
+        confidence = row["confidence"] or "INSUFFICIENT_DATA"
+
+        if classification == "GREY":
+            grey_count += 1
+        else:
+            classified_count += 1
+
+        source_ids = [
+            str(source_id)
+            for source_id in (row["source_ids"] or [])
+        ]
+
         features.append({
             "type": "Feature",
             "geometry": row["geometry"],
@@ -195,24 +271,70 @@ def postgis_wards() -> dict | None:
                 "ward_code": row["area_code"],
                 "ward_name": row["area_name"],
                 "corporation": row["corporation_name"],
-                "classification": "GREY",
-                "confidence": "INSUFFICIENT_DATA",
-                "safety_score": None
-            }
+                "classification": classification,
+                "confidence": confidence,
+                "safety_score": row["score"],
+                "score": row["score"],
+                "layer": layer,
+                "period_start": (
+                    row["period_start"].isoformat()
+                    if row["period_start"] else None
+                ),
+                "period_end": (
+                    row["period_end"].isoformat()
+                    if row["period_end"] else None
+                ),
+                "source_ids": source_ids,
+                "methodology_version": row["methodology_version"],
+                "rationale": row["rationale"],
+                "last_updated": (
+                    row["created_at"].isoformat()
+                    if row["created_at"] else None
+                ),
+                "data_observation_available": bool(
+                    row["data_observation_available"]
+                ),
+            },
         })
+
+    non_grey_safety_count = (
+        classified_count if layer != "infrastructure" else 0
+    )
 
     return {
         "type": "FeatureCollection",
         "features": features,
         "metadata": {
-            "status": "BOUNDARIES_LOADED_NO_SAFETY_DATA",
-            "boundary_versions": versions,
-            "classification": "GREY",
+            "status": (
+                "CLASSIFICATIONS_AVAILABLE"
+                if run and classified_count > 0
+                else "BOUNDARIES_LOADED_INSUFFICIENT_EVIDENCE"
+            ),
+            "boundary_version": boundary["version_label"],
+            "boundary_versions": [boundary["version_label"]],
+            "layer": layer,
+            "classification": (
+                "MIXED"
+                if classified_count > 0 and grey_count > 0
+                else "GREY"
+                if classified_count == 0
+                else "CLASSIFIED"
+            ),
             "feature_count": len(features),
-            "safety_data_available": False
-        }
+            "classification_results_available": bool(run),
+            "classified_ward_count": classified_count,
+            "grey_ward_count": grey_count,
+            "safety_data_available": non_grey_safety_count > 0,
+            "classification_run_id": run["run_id"] if run else None,
+            "methodology_version": (
+                run["methodology_version"] if run else None
+            ),
+            "classification_completed_at": (
+                run["completed_at"].isoformat()
+                if run and run["completed_at"] else None
+            ),
+        },
     }
-
 
 def citywide_road_safety() -> dict:
     """Return sourced citywide BTP annual road-safety figures, never ward values."""
