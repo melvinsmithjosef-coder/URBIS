@@ -32,7 +32,11 @@ def db_status() -> dict:
             row = cur.fetchone()
             return {"configured": True, "connected": True, "postgis": row["version"]}
     except Exception as exc:
-        return {"configured": True, "connected": False, "message": f"Database connection failed: {type(exc).__name__}"}
+    return {
+        "configured": True,
+        "connected": False,
+        "message": f"Database connection failed: {type(exc).__name__}: {str(exc)[:300]}"
+    }
 
 
 def list_sources() -> list[dict]:
