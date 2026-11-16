@@ -28,7 +28,7 @@ def db_status() -> dict:
         return {"configured": False, "connected": False, "message": "PostGIS is not configured; using the local GeoJSON boundary store."}
     try:
         with connection() as conn, conn.cursor() as cur:
-            cur.execute("SELECT PostGIS_Full_Version() AS version")
+            cur.execute("SELECT extensions.PostGIS_Full_Version() AS version")
             row = cur.fetchone()
             return {"configured": True, "connected": True, "postgis": row["version"]}
     except Exception as exc:
