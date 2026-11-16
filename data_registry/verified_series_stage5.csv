@@ -1,0 +1,2 @@
+dataset_id,publisher,title,source_url,geography_resolution,period,licence_status,ingestion_status,limitations
+BTP_ROAD_2022_2024,Bengaluru Traffic Police,BTP New Year Press Note — Accident Scenario,https://data.opencity.in/dataset/03d4d85b-7743-4af8-bc08-2155705688f3/resource/9ecd5c73-045e-4b39-93b9-0c5c9e1378b7/download/92622f36-6abd-4ac7-a0cb-1b096eaeaa7f.pdf,Citywide,2022-2024,Publicly catalogued; check source terms before redistribution,Seeded for fresh Docker database,Not ward-level; 2024 total differs from another report and is not reconciled

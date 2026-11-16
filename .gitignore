@@ -1,0 +1,22 @@
+.env
+*.jks
+*.keystore
+local.properties
+.gradle/
+**/build/
+**/.venv/
+**/__pycache__/
+.pytest_cache/
+*.py[cod]
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+
+# IDE files
+.idea/
+.vscode/
