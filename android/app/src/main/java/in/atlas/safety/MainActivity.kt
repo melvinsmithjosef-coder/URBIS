@@ -94,7 +94,11 @@ private data class WardShape(
     val score: Double? = null,
     val layer: String = "overall",
     val methodologyVersion: String = "",
-    val classificationReason: String = "INSUFFICIENT_DATA"
+    val classificationReason: String = "INSUFFICIENT_DATA",
+    val observationCount: Int = 0,
+    val comparisonAreaCount: Int = 0,
+    val coverageRatio: Double? = null,
+    val sourceCount: Int = 0
 )
 
 private data class BoundaryResult(
@@ -369,12 +373,12 @@ fun AtlasHome() {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val activeWard = selectedWard
 
-    val topBand = statusTop + 112.dp
+    val topBand = statusTop + 104.dp
 
     val bottomBand = navBottom + when {
-        activeWard == null -> 76.dp
-        wardProfileExpanded -> 390.dp
-        else -> 136.dp
+        activeWard == null -> 64.dp
+        wardProfileExpanded -> 310.dp
+        else -> 124.dp
     }
 
     LaunchedEffect(result.wards, mapLoaded) {
@@ -501,7 +505,7 @@ fun AtlasHome() {
                     Image(
                         painter = painterResource(id = R.drawable.urbis_logo),
                         contentDescription = "URBIS logo",
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(36.dp),
                         contentScale = ContentScale.Fit
                     )
 
@@ -545,13 +549,13 @@ fun AtlasHome() {
                     }
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(3.dp))
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
 
@@ -880,10 +884,10 @@ private fun WardProfilePanel(
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = if (expanded) 370.dp else 112.dp)
+                .heightIn(max = if (expanded) 290.dp else 100.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -983,6 +987,35 @@ private fun WardProfilePanel(
                 ProfileMetric(
                     "Classification reason",
                     ward.classificationReason
+                )
+
+                Text(
+                    "EVIDENCE",
+                    color = Teal,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                ProfileMetric(
+                    "Observations",
+                    ward.observationCount.toString()
+                )
+
+                ProfileMetric(
+                    "Comparable wards",
+                    ward.comparisonAreaCount.toString()
+                )
+
+                ProfileMetric(
+                    "Evidence coverage",
+                    ward.coverageRatio?.let {
+                        String.format("%.1f%%", it * 100.0)
+                    } ?: "Not reported"
+                )
+
+                ProfileMetric(
+                    "Source records",
+                    ward.sourceCount.toString()
                 )
 
                 if (ward.classification == "GREY") {
@@ -1140,7 +1173,7 @@ private fun ToolChip(
         label = {
             Text(
                 label,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 softWrap = false
             )
@@ -1204,7 +1237,9 @@ private fun CongestionPanel(
 
     Card(
         modifier = modifier.fillMaxWidth().padding(horizontal = 18.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = .99f)),
+        colors = CardDefaults.cardColors(
+            containerColor = Panel.copy(alpha = .99f)
+        ),
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(
@@ -1213,9 +1248,18 @@ private fun CongestionPanel(
         ) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("CITYWIDE CONGESTION", color = Teal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "CITYWIDE CONGESTION",
+                    color = Teal,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onClose) { Text("Close", color = Teal) }
+
+                TextButton(onClick = onClose) {
+                    Text("Close", color = Teal)
+                }
             }
 
             Text("Bengaluru Traffic Police · congestion length (km)", color = Color.LightGray, fontSize = 10.sp)
@@ -1294,7 +1338,9 @@ private fun DataAuditPanel(
 
     Card(
         modifier = modifier.fillMaxWidth().padding(horizontal = 18.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = .99f)),
+        colors = CardDefaults.cardColors(
+            containerColor = Panel.copy(alpha = .99f)
+        ),
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(
@@ -1303,9 +1349,18 @@ private fun DataAuditPanel(
         ) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("DATA PROVENANCE AUDIT", color = Teal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "DATA PROVENANCE AUDIT",
+                    color = Teal,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onClose) { Text("Close", color = Teal) }
+
+                TextButton(onClick = onClose) {
+                    Text("Close", color = Teal)
+                }
             }
 
             if (sources.isEmpty()) {
@@ -1398,7 +1453,9 @@ private fun TrafficStationsPanel(
 
     Card(
         modifier = modifier.fillMaxWidth().padding(horizontal = 18.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = .99f)),
+        colors = CardDefaults.cardColors(
+            containerColor = Panel.copy(alpha = .99f)
+        ),
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(
@@ -1407,9 +1464,18 @@ private fun TrafficStationsPanel(
         ) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("TRAFFIC-STATION DATA", color = Teal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "TRAFFIC-STATION DATA",
+                    color = Teal,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onClose) { Text("Close", color = Teal) }
+
+                TextButton(onClick = onClose) {
+                    Text("Close", color = Teal)
+                }
             }
 
             if (rows.isEmpty()) {
@@ -1489,7 +1555,9 @@ private fun CityAnalyticsPanel(
 
     Card(
         modifier = modifier.fillMaxWidth().padding(horizontal = 18.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = .99f)),
+        colors = CardDefaults.cardColors(
+            containerColor = Panel.copy(alpha = .99f)
+        ),
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(
@@ -1498,9 +1566,18 @@ private fun CityAnalyticsPanel(
         ) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("CITYWIDE ROAD SAFETY", color = Teal, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "CITYWIDE ROAD SAFETY",
+                    color = Teal,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onClose) { Text("Close", color = Teal) }
+
+                TextButton(onClick = onClose) {
+                    Text("Close", color = Teal)
+                }
             }
 
             Text("Bengaluru Traffic Police · annual press-note series", color = Color.LightGray, fontSize = 10.sp)
@@ -1969,6 +2046,17 @@ private suspend fun loadWardBoundaries(
                 val classificationReason = rationale
                     .optString("reason", "INSUFFICIENT_DATA")
 
+                val observationCount = properties.optInt("observation_count", 0)
+                val comparisonAreaCount = properties.optInt("comparison_area_count", 0)
+                val coverageRatio = if (
+                    properties.has("coverage_ratio") && !properties.isNull("coverage_ratio")
+                ) {
+                    properties.optDouble("coverage_ratio").takeIf { it.isFinite() }
+                } else {
+                    null
+                }
+                val sourceCount = properties.optJSONArray("source_ids")?.length() ?: 0
+
                 parsed.add(
                     WardShape(
                         code = code,
@@ -1980,7 +2068,11 @@ private suspend fun loadWardBoundaries(
                         score = score,
                         layer = selectedLayer,
                         methodologyVersion = methodologyVersion,
-                        classificationReason = classificationReason
+                        classificationReason = classificationReason,
+                        observationCount = observationCount,
+                        comparisonAreaCount = comparisonAreaCount,
+                        coverageRatio = coverageRatio,
+                        sourceCount = sourceCount
                     )
                 )
             }
